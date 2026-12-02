@@ -32,6 +32,7 @@
 #saves{list-style:none}
 #saves li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--hair)}
 #saves li span{flex:1;min-width:0;overflow-wrap:anywhere}
+#evos button.cur{outline:2px solid var(--accent)}
 .up{color:var(--good)}.down{color:var(--bad)}
 </style>
 </head>
@@ -43,6 +44,7 @@
       <div class="combo"><label>Pokémon <input id="mon" autocomplete="off" placeholder="Ad veya numara yaz…" role="combobox" aria-controls="monList" aria-expanded="false"></label>
       <div id="monList" role="listbox" hidden></div></div>
       <div class="row" id="types"></div>
+      <div class="row" id="evos" hidden></div>
       <div class="row">
         <label>Seviye <input id="level" type="number" min="1" max="100" value="100" style="width:76px"></label>
         <label>Nature <select id="nature"></select></label>

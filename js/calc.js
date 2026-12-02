@@ -66,9 +66,24 @@ async function update(){
   $('evTotal').innerHTML = `EV toplamı <b>${tot}</b> / ${EV_TOTAL} <small>(kalan ${EV_TOTAL - tot})</small>`;
 }
 
+const bst = id => Object.values(G.stats(id)).reduce((a, v) => a + v, 0);
+/** evrimde ability yuvası korunur (gizli → gizli, 1./2. → aynı sıra) */
+function evolve(id){
+  const old = S.id, name = $('ability').value;
+  const slot = x => G.abilitiesOf(x).filter(a => a !== G.hiddenOf(x));
+  const i = slot(old).indexOf(name), next = name === G.hiddenOf(old) ? G.hiddenOf(id) : slot(id)[i] ?? slot(id)[0];
+  const itOn = $('itOn').checked;
+  pick(id, true);
+  if(next) $('ability').value = next;
+  $('itOn').checked = itOn && !!$('item').value;
+  update();
+}
 let sprRun = 0;
-async function pick(id){
+async function pick(id, keepChain){
+  if(!keepChain) S.chain = [id, ...(G.hasEvo(id) ? G.finalsOf(G.rootOf(id), id) : []).sort((a, b) => bst(a) - bst(b))];   // seçilen + sonraki evrimleri
   S.id = id; S.abOn = false;
+  $('evos').hidden = S.chain.length < 2;
+  $('evos').innerHTML = 'Evrim: ' + S.chain.map(x => `<button class="mini${x === id ? ' cur' : ''}" data-evo="${x}" aria-pressed="${x === id}">${esc(labelOf[x])}</button>`).join('');
   $('mon').value = labelOf[id];
   $('types').innerHTML = G.types(id).map(t => `<span class="type-icon t-${t}">${t.toUpperCase()}</span>`).join('');
   const hidden = G.hiddenOf(id);
@@ -95,7 +110,8 @@ const mark = i => {
 function showList(){
   const q = inp.value.trim().toLowerCase();
   const ids = [...byLabel.values()].filter(id => /^\d+$/.test(q) ? G.rootOf(id) === +q || id === +q : labelOf[id].toLowerCase().includes(q));
-  ids.sort((a, b) => !labelOf[a].toLowerCase().startsWith(q) - !labelOf[b].toLowerCase().startsWith(q));
+  const rank = id => { const l = labelOf[id].toLowerCase(); return l === q ? 0 : l.startsWith(q) ? 1 : 2; };   // tam ad önce (Mew, Mewtwo'dan önce)
+  ids.sort((a, b) => rank(a) - rank(b));
   box.innerHTML = ids.map(id => `<div role="option" data-id="${id}">${esc(labelOf[id])} <small>#${G.rootOf(id)}</small></div>`).join('');
   box.hidden = false; inp.setAttribute('aria-expanded', 'true'); cur = 0; mark(0);
 }
@@ -134,6 +150,7 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
   const d = b.dataset;
+  if(d.evo){ if(+d.evo !== S.id) evolve(+d.evo); return; }
   if(d.all) document.querySelectorAll(`input[data-t="${d.all}"]`).forEach(i => { i.value = set(d.all, i.dataset.k, d.v); });
   else if('max' in d){
     const i = b.parentElement.querySelector(`input`);
