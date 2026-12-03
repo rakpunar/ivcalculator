@@ -206,6 +206,14 @@ $('saves').addEventListener('click', e => {
   if(d.load) load(saves[d.load]);
   else if(confirm(`"${saves[d.del].name}" kaydı silinsin mi?`)){ saves.splice(d.del, 1); persist(); drawSaves(); }
 });
+$('send').addEventListener('click', () => {
+  const q = {};   // uid → EV; aynı uid birden çok kayıttaysa listede üstteki geçerli
+  for(const r of saves) for(const [, uid] of r.name.matchAll(/uid\s*=\s*(\d+)/gi)) q[uid] ??= r.ev;
+  const n = Object.keys(q).length;
+  if(!n) return say('Adında uid=… olan kayıt yok.');
+  try{ localStorage.setItem('ivcalc.calc.evq', JSON.stringify(q)); say(`${n} uid için EV gönderildi. IV Calculator açıksa hemen, değilse açıldığında uygulanır.`); }
+  catch(e){ say('Tarayıcıya yazılamadı.'); }
+});
 $('export').addEventListener('click', () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'ivcalc-calc', saves }, null, 1)], { type: 'application/json' }));

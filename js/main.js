@@ -1,7 +1,7 @@
 /* Bağlantı: butonlar + modül başlatma */
 import { initLog } from './log.js';
 import { parseMon } from './parser.js';
-import { addMon, removeMon, clearAll, loadInventory } from './state.js';
+import { addMon, removeMon, clearAll, loadInventory, applyCalcEvs } from './state.js';
 import { parsePcExport, runImport } from './import.js';
 import { initBot } from './bot.js';
 import { initShare } from './share.js';
@@ -103,6 +103,7 @@ paintTheme();
 initI18n();
 initUI({ remove: removeMon, clearAll });
 loadInventory();
+applyCalcEvs();
 initBot();
 initShare();
 initCompare();

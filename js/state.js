@@ -204,6 +204,27 @@ export function setEv(m, k, v){
 }
 export function resetEvs(m){ m.evs = { ...origEvs(m) }; return recalc(m); }
 
+/** calc sayfasından gelen {uid: EV} kuyruğu: eşleşen Pokémon'un EV'sini ayarlar (ilk değer evs0'da kalır), kuyruğu boşaltır */
+const EVQ = 'ivcalc.calc.evq';
+export async function applyCalcEvs(){
+  let q = null;
+  try{ q = JSON.parse(localStorage.getItem(EVQ) || 'null'); localStorage.removeItem(EVQ); }catch(e){}
+  if(!q) return;
+  const found = new Set(), changed = [];
+  for(const m of mons){
+    const ev = m.uid && q[m.uid]; if(!ev) continue;
+    origEvs(m); found.add(String(m.uid));
+    let left = EV_TOTAL;
+    m.evs = Object.fromEntries(EV_KEYS.map(k => { const n = Math.max(0, Math.min(EV_MAX, Math.floor(+ev[k]) || 0, left)); left -= n; return [k, n]; }));
+    changed.push(m);
+  }
+  const missing = Object.keys(q).filter(u => !found.has(u));
+  await Promise.all(changed.map(async m => { if(m.base) m.calc = await calcMon(m); }));
+  saveInventory(); emit('grid');
+  message(missing.length ? 'err' : 'ok', t('Calculator EVs applied: {n} Pokémon.', { n: changed.length }) + (missing.length ? ' ' + t('Not in inventory: uid={u}', { u: missing.join(', uid=') }) : ''));
+}
+addEventListener('storage', e => { if(e.key === EVQ && e.newValue) applyCalcEvs(); });
+
 /* ---------- kalıcılık ---------- */
 /** paylaşım/kayıt için kalıcı alanlar (sprite/moveMeta/hesaplananlar yok: yeniden türetilir) */
 export const exportMon = m => ({
