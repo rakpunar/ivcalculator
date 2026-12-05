@@ -92,7 +92,7 @@ function ctrlHTML(m, i){ // i: radyo grup adı eki (kart indeksi veya 'M' = moda
 
 /* ---------- filtre / sıralama (yalnızca görünüm; envanter sırası değişmez) ---------- */
 const IVK = ['HP','Atk','Def','SpA','SpD','Spe'];
-const F = { q:'', nature:'', type:'', minIV:0, minLv:0, perfect:0, shiny:false, form:false, hp:'', sort:'', dir:1, onlySel:false, sp:new Set(), ab:new Set() };
+const F = { q:'', nature:'', type:'', minIV:0, minLv:0, perfect:0, shiny:false, form:false, hp:'', sort:'', dir:1, onlySel:false, ev:false, sp:new Set(), ab:new Set() };
 /* Kayıtlı filtreler: kriterler saklanır (Pokémon listesi değil); seçilince her seferinde güncel envantere uygulanır */
 try{ localStorage.removeItem('ivcalc.filters.v1'); }catch(e){}   // eski kayıtlı filtreler kaldırıldı
 const nk = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -111,6 +111,7 @@ const passes = m => {
   if(F.form && !isForm(m)) return false;
   if(F.hp && hiddenPower(m.ivs) !== F.hp) return false;
   if(F.onlySel && !m.sel) return false;
+  if(F.ev && !evPlans.has(String(m.uid)) && !evsChanged(m)) return false;   // bottaki plan ya da gönderilmemiş taslak
   if(F.sp.size && !F.sp.has(m.name)) return false;
   // seçili ability türün ability'leriyle hiç kesişmiyorsa o Pokémon için ability filtresi yokmuş gibi sayılır (tür seçiliyken)
   if(F.ab.size && (!F.sp.size || abilsOf(m).some(k => F.ab.has(k))) && !F.ab.has(nk(m.ability))) return false;
@@ -165,6 +166,7 @@ function initFilter(){
       <label class="chip"><input id="fsh" type="checkbox"${F.shiny ? ' checked' : ''}><span>★ Shiny</span></label>
       <label class="chip"><input id="ffm" type="checkbox"${F.form ? ' checked' : ''}><span>◆ Forms</span></label>
       <label class="chip"><input id="fos" type="checkbox"${F.onlySel ? ' checked' : ''}><span>☑ Selected only</span></label>
+      <label class="chip" title="Pokémon with an EV plan on the PC or changed EVs"><input id="fev" type="checkbox"${F.ev ? ' checked' : ''}><span>📤 EV plan</span></label>
       ${msShell('fsp', 'Pokémon')}${msShell('fab', 'Ability')}
       <span class="f-end"><span id="fcnt"></span><button class="mini" id="fclr">Reset</button></span>
     </div>`;
@@ -173,7 +175,7 @@ function initFilter(){
 }
 function initFilterEvents(){
   const set = () => { Object.assign(F, { q: $('#fq').value.trim().toLowerCase(), nature: $('#fnat').value, type: $('#ftype').value, hp: $('#fhp').value,
-    minIV: +$('#fiv').value || 0, perfect: +$('#fpf').value || 0, minLv: +$('#flv').value || 0, shiny: $('#fsh').checked, form: $('#ffm').checked, onlySel: $('#fos').checked, sort: $('#fsort').value }); renderGrid(); };
+    minIV: +$('#fiv').value || 0, perfect: +$('#fpf').value || 0, minLv: +$('#flv').value || 0, shiny: $('#fsh').checked, form: $('#ffm').checked, onlySel: $('#fos').checked, ev: $('#fev').checked, sort: $('#fsort').value }); renderGrid(); };
   const el = $('#filters'); let t;
   el.addEventListener('input', e => { if(e.target.classList.contains('ms-q')) return msHide(e.target.closest('.ms')); clearTimeout(t); t = setTimeout(set, 150); });
   el.addEventListener('change', e => {
@@ -186,7 +188,7 @@ function initFilterEvents(){
     if(e.target.id === 'fdir'){ F.dir = -F.dir; renderGrid(); }
     else if(e.target.id === 'ftoggle'){ const o = el.classList.toggle('open'); e.target.setAttribute('aria-expanded', o); }
     else if(e.target.classList.contains('ms-clr')){ (e.target.closest('.ms').id === 'fsp' ? F.sp : F.ab).clear(); renderGrid(); }
-    else if(e.target.id === 'fclr'){ Object.assign(F, { q:'', nature:'', type:'', minIV:0, minLv:0, perfect:0, shiny:false, form:false, hp:'', sort:'', dir:1, onlySel:false }); F.sp.clear(); F.ab.clear(); el.dataset.sig = ''; renderGrid(); }
+    else if(e.target.id === 'fclr'){ Object.assign(F, { q:'', nature:'', type:'', minIV:0, minLv:0, perfect:0, shiny:false, form:false, hp:'', sort:'', dir:1, onlySel:false, ev:false }); F.sp.clear(); F.ab.clear(); el.dataset.sig = ''; renderGrid(); }
   });
 }
 
@@ -197,7 +199,7 @@ export function renderGrid(){
   $('#fcnt').textContent = `${order.length} / ${mons.length}`;
   $('#fdir').textContent = F.dir > 0 ? '↑ Asc' : '↓ Desc';
   fillMsAll();
-  const active = [F.nature, F.type, F.hp, F.minIV, F.perfect, F.minLv, F.shiny, F.form, F.onlySel, F.sp.size, F.ab.size].filter(Boolean).length; // telefonda gizli filtre sayısı
+  const active = [F.nature, F.type, F.hp, F.minIV, F.perfect, F.minLv, F.shiny, F.form, F.onlySel, F.ev, F.sp.size, F.ab.size].filter(Boolean).length; // telefonda gizli filtre sayısı
   $('#ftoggle').textContent = active ? t('Filters · {n}', { n: active }) : 'Filters';
   $('#ftoggle').classList.toggle('on', active > 0);
   const slot = $('#emptySlot'); slot.remove();
