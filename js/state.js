@@ -170,9 +170,9 @@ export function removeMon(index){
 }
 
 /** botun salma koruma listesi (uid) ve EV taslakları (uid → {name,dex,target}); değişince kartlar yeniden çizilir */
-export const protUids = new Set(), evPlans = new Map();
+export const protUids = new Set(), evPlans = new Map(), evDone = new Set();   // evDone: botta Done ile bitirilen planlar
 export function setProtList(uids){ protUids.clear(); uids.forEach(u => protUids.add(String(u))); emit('grid'); return protUids.size; }
-export function setEvPlans(o){ evPlans.clear(); Object.entries(o ?? {}).forEach(([u, p]) => evPlans.set(String(u), p)); emit('grid'); return evPlans.size; }
+export function setEvPlans(o){ evPlans.clear(); evDone.clear(); Object.entries(o ?? {}).forEach(([u, p]) => p?.done ? evDone.add(String(u)) : evPlans.set(String(u), p)); emit('grid'); return evPlans.size; }
 
 /** botun salma listesi (uid'ler); değişince kartlar yeniden çizilir */
 export const relUids = new Set();
