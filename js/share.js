@@ -48,7 +48,7 @@ const ensureUids = () => mons.forEach(m => { m.uid ??= 'l' + Math.random().toStr
 function setStatus(k){ status = k; const el = $('#shStat'); if(el) el.textContent = k ? t(k) : ''; }
 function showInfo(){
   const info = $('#shInfo');
-  $('#shSave').textContent = s ? '☁ Sync now' : '☁ Save & get link';
+  $('#shSave').textContent = s ? 'Sync now' : 'Save & get link';
   $('#shCode').disabled = !!s;
   if(!s){ info.textContent = 'Saves the whole list online. Anyone with the link or code can open it.'; return; }
   const l = linkFor(s.code);
@@ -116,7 +116,7 @@ async function save(){
     const r = await call('POST', '', { data: await pack(mons.map(exportMon)), code: code || undefined });
     s = { code: r.code, t: r.t }; write(s); flushSave();   // mevcut envanter artık bu listenin önbelleği
     lastJson = curJson(); history.replaceState(null, '', linkFor(r.code)); status = 'Synced';
-    showMessage('ok', t('✔ Saved. Code: {code}', { code: r.code }));
+    showMessage('ok', t('Saved. Code: {code}', { code: r.code }));
     showInfo();
   }catch(e){
     logEvent('error', 'share save', e);
@@ -131,7 +131,7 @@ export function initShare(){
   $('#shGo').addEventListener('click', () => openCode($('#shLoad').value));
   $('#shLoad').addEventListener('keydown', e => { if(e.key === 'Enter') openCode(e.target.value); });
   $('#shInfo').addEventListener('click', e => {
-    if(e.target.id === 'shCopy'){ const l = linkFor(s.code); navigator.clipboard?.writeText(l).then(() => showMessage('ok', t('✔ Link copied.')), () => showMessage('err', t('✖ Could not copy: {l}', { l }))); }
+    if(e.target.id === 'shCopy'){ const l = linkFor(s.code); navigator.clipboard?.writeText(l).then(() => showMessage('ok', t('Link copied.')), () => showMessage('err', t('✖ Could not copy: {l}', { l }))); }
     else if(e.target.id === 'shUnlink'){ flushSave(); write(null); history.replaceState(null, '', location.pathname); location.reload(); }
   });
   on('saved', () => { if(s && curJson() !== lastJson) schedulePush(); });

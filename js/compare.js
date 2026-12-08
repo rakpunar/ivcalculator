@@ -69,7 +69,7 @@ async function open(){
 
 export function initCompare(){
   const btn = $('#btnCmp');
-  const sync = () => { const n = mons.filter(m => m.sel).length; btn.disabled = n < 2; btn.textContent = `⚖ ${t('Compare')}${n ? ` (${n})` : ''}`; };
+  const sync = () => { const n = mons.filter(m => m.sel).length; btn.disabled = n < 2; btn.textContent = `${t('Compare')}${n ? ` (${n})` : ''}`; };
   on('grid', sync); addEventListener('langchange', sync); sync();
   btn.addEventListener('click', open);
   $('#cmpImp').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;

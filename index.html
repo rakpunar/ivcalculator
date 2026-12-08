@@ -17,13 +17,13 @@
     <h2>Add Pokémon</h2>
     <textarea id="paste" placeholder="Mankey&#10;Level: 22&#10;Adamant Nature&#10;Ability: Anger Point&#10;EVs: 0 HP / 0 Atk / 0 Def / 0 SpA / 0 SpD / 0 Spe&#10;IVs: 15 HP / 27 Atk / 4 Def / 29 SpA / 28 SpD / 11 Spe&#10;- Cross Chop&#10;- Swagger&#10;- Pursuit&#10;- Seismic Toss"></textarea>
     <div class="shotrow">
-      <button class="mini" id="btnClip" title="Read the image currently in your clipboard (same as pressing Ctrl+V)">📋 Paste image from clipboard</button>
-      <button class="mini" id="btnShot" title="Choose an image file">📷 Image file…</button>
+      <button class="mini" id="btnClip" title="Read the image currently in your clipboard (same as pressing Ctrl+V)">Paste image from clipboard</button>
+      <button class="mini" id="btnShot" title="Choose an image file">Image file…</button>
     </div>
     <div class="shothint" data-i18n-html="tip">Tip: copy a screenshot, then press <kbd>Ctrl</kbd>+<kbd>V</kbd> anywhere on this page. You can also drop an image on the text box.</div>
     <div class="shotrow botrow">
       <span id="botBadge" class="botbadge">Bot not found</span>
-      <button class="mini" id="btnBot" disabled title="Import the whole PC from the ProHelper bot running on this computer">🤖 Import from bot</button>
+      <button class="mini" id="btnBot" disabled title="Import the whole PC from the ProHelper bot running on this computer">Import from bot</button>
     </div>
     <input type="file" id="shotFile" accept="image/*" hidden>
     <button class="btn-add" id="btnAdd">＋ Add to Inventory</button>
@@ -33,34 +33,34 @@
       <div class="sec">Share / Sync</div>
       <div class="shotrow">
         <input id="shCode" class="inp" placeholder="Custom code (optional)" maxlength="24" autocomplete="off" spellcheck="false" aria-label="Custom code">
-        <button class="mini" id="shSave" title="Save your list online and get a link that opens it on any device">☁ Save &amp; get link</button>
+        <button class="mini" id="shSave" title="Save your list online and get a link that opens it on any device">Save &amp; get link</button>
       </div>
       <div class="shothint" id="shInfo">Saves the whole list online. Anyone with the link or code can open it.</div>
       <div class="shotrow">
         <input id="shLoad" class="inp" placeholder="Code or link to load" autocomplete="off" spellcheck="false" aria-label="Code or link to load">
-        <button class="mini" id="shGo">⬇ Load</button>
+        <button class="mini" id="shGo">Load</button>
       </div>
     </div>
-    <button class="mini" id="btnLog" title="Download the error log of this session as a .txt file to share">🐞 Log (<span id="logCount">0</span>)</button><button class="mini" id="btnLogClear" title="Clear the log">✕</button>
+    <button class="mini" id="btnLog" title="Download the error log of this session as a .txt file to share">Log (<span id="logCount">0</span>)</button><button class="mini" id="btnLogClear" title="Clear the log">✕</button>
     <button class="mini" id="btnReload" title="Reload the newest version of the site (your inventory is kept)">↻ Update site</button>
   </div>
 
   <!-- SAĞ: envanter -->
   <div class="panel">
     <h2>Inventory (<span id="count">0</span>)
-      <button class="danger" id="btnClear" title="Delete all Pokémon in the inventory">🗑 Clear All</button>
+      <button class="danger" id="btnClear" title="Delete all Pokémon in the inventory">Clear All</button>
     </h2>
     <div class="toolbar">
       <div class="tb-group">
         <button class="mini" id="btnSelAll">Select all</button>
         <button class="mini" id="btnSelNone">Deselect all</button>
         <button class="mini" id="btnSelInv">Invert</button>
-        <button class="mini danger" id="btnRel" disabled title="Add the selected Pokémon to the bot's release list">🗑 Release via bot</button>
-        <button class="mini" id="btnPcf" disabled title="Copy the in-game PC search filter for the selected Pokémon (uid=1 | uid=2 …)">📋 Copy PC filter</button>
-        <button class="mini" id="btnProt"disabled title="Protect the selected Pokémon from release (synced with the bot)">🛡 Protect</button>
-        <button class="mini" id="btnEv" disabled title="Send the Pokémon with edited EVs to the bot as EV plans">📤 Send EV plan</button>
+        <button class="mini danger" id="btnRel" disabled title="Add the selected Pokémon to the bot's release list">Release via bot</button>
+        <button class="mini" id="btnPcf" disabled title="Copy the in-game PC search filter for the selected Pokémon (uid=1 | uid=2 …)">Copy PC filter</button>
+        <button class="mini" id="btnProt"disabled title="Protect the selected Pokémon from release (synced with the bot)">Protect</button>
+        <button class="mini" id="btnEv" disabled title="Send the Pokémon with edited EVs to the bot as EV plans">Send EV plan</button>
         <button class="mini" id="btnEvDel" disabled title="Remove the selected Pokémon's EV plans from the bot">✕ Remove EV plan</button>
-        <button class="mini" id="btnCmp" disabled title="Compare the selected Pokémon (select at least 2)">⚖ Compare</button>
+        <button class="mini" id="btnCmp" disabled title="Compare the selected Pokémon (select at least 2)">Compare</button>
       </div>
       <div class="tb-group" id="bulk"></div>
     </div>
@@ -105,6 +105,7 @@
       <div class="tiny-row idrow" hidden><span>ID</span><span class="pid"></span></div>
     </div>
     <div class="ivbadge" title="IV total (max 186)"><span class="tv">0</span> <small>IV</small></div>
+    <div class="evbox"></div>
     <div class="ctrl"></div>
   </div>
 </template>
@@ -142,7 +143,7 @@
     <div class="buffall" id="buffAll"></div>
     <div class="statbox">
       <table>
-        <tr><th>Stat</th><th class="thlv">Lv.100</th><th>IV</th><th>EV</th><th>Buff</th></tr>
+        <tr><th>Stat</th><th class="thlv">Lv.100</th><th>IV</th><th>Game</th><th>Plan</th><th>Buff</th></tr>
         <tbody id="statBody"></tbody>
       </table>
     </div>

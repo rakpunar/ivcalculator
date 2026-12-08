@@ -1,8 +1,8 @@
 /* ProHelper bot ile yerel bağlantı (127.0.0.1:47831-47835): durum rozeti, "Botdan al", bot -> site gönderimi */
-import { parsePcExport, runImport } from './import.js';
+import { parsePcExport, runImport, pcToMons } from './import.js';
 import { t } from './i18n.js';
 import { noticeBox, confirmBox } from './dialog.js';
-import { mons, on, relUids, setRelList, protUids, setProtList, evPlans, setEvPlans, evsChanged, EV_MAX } from './state.js';
+import { mons, on, relUids, setRelList, protUids, setProtList, evPlans, setEvPlans, evsChanged, EV_MAX, syncGameEvs } from './state.js';
 import { showMessage } from './ui.js';
 
 const PORTS = [47831, 47832, 47833, 47834, 47835];
@@ -39,11 +39,11 @@ const relIds = () => sel().filter(m => !relUids.has(m.uid)).map(m => m.uid).slic
 const evDrafts = () => mons.filter(m => UID(m) && evsChanged(m));
 function syncRel(){
   const n = relIds().length, s = sel(), b = $('btnRel');
-  b.disabled = !lastD || n < 1; b.textContent = `🗑 ${t('Release via bot')}${n ? ` (${n})` : ''}`;
+  b.disabled = !lastD || n < 1; b.textContent = `${t('Release via bot')}${n ? ` (${n})` : ''}`;
   $('btnPcf').disabled = !s.length;
   const un = s.filter(m => !protUids.has(m.uid)).length;
-  $('btnProt').disabled = !lastD || !s.length; $('btnProt').textContent = !s.length || un ? `🛡 ${t('Protect')}` : `🛡 ${t('Unprotect')}`;
-  const d = evDrafts().length; $('btnEv').disabled = !lastD || !d; $('btnEv').textContent = `📤 ${t('Send EV plan')}${d ? ` (${d})` : ''}`;
+  $('btnProt').disabled = !lastD || !s.length; $('btnProt').textContent = !s.length || un ? `${t('Protect')}` : `${t('Unprotect')}`;
+  const d = evDrafts().length; $('btnEv').disabled = !lastD || !d; $('btnEv').textContent = `${t('Send EV plan')}${d ? ` (${d})` : ''}`;
   const e = s.filter(m => evPlans.has(m.uid)).length; $('btnEvDel').disabled = !lastD || !e; $('btnEvDel').textContent = `✕ ${t('Remove EV plan')}${e ? ` (${e})` : ''}`;
 }
 
@@ -72,7 +72,7 @@ async function sendRelease(){
   try{
     if(ok.length) okOr(await post('/protect/remove', { uids: ok }));
     const r = okOr(await post('/release', { uids }));
-    showMessage({ type: 'ok', text: t("✔ Sent to the bot's release list: {n} new.", { n: r.received ?? 0 }) });
+    showMessage({ type: 'ok', text: t("Sent to the bot's release list: {n} new.", { n: r.received ?? 0 }) });
     pull('prot', true); pull('rel', true);
   }catch(e){ noticeBox(t('Release request failed: {err}', { err: e.message })); }
 }
@@ -80,7 +80,7 @@ async function sendRelease(){
 /** oyun PC arama kutusu filtresi: uid=1 | uid=2 … (OR); bot gerekmez */
 async function copyPcFilter(){
   const f = sel().map(m => `uid=${m.uid}`).join(' | '); if(!f) return;
-  try{ await navigator.clipboard.writeText(f); showMessage({ type: 'ok', text: t('✔ PC filter copied ({n}): paste it into the in-game PC search box.', { n: f.split('|').length }) }); }
+  try{ await navigator.clipboard.writeText(f); showMessage({ type: 'ok', text: t('PC filter copied ({n}): paste it into the in-game PC search box.', { n: f.split('|').length }) }); }
   catch(e){ noticeBox(f); }
 }
 
@@ -95,7 +95,7 @@ const KEY = { HP: 'hp', Atk: 'atk', Def: 'def', SpA: 'spa', SpD: 'spd', Spe: 'sp
 async function sendEv(){
   const plans = evDrafts().map(m => ({ uid: m.uid, name: m.name, dex: m.dex ?? null, target: Object.fromEntries(IVN.map(k => [KEY[k], Math.min(EV_MAX, +m.evs?.[k] || 0)])) }));
   if(!plans.length) return;
-  try{ okOr(await post('/evplan', { plans })); showMessage({ type: 'ok', text: t('✔ EV plans sent to the bot: {n}.', { n: plans.length }) }); pull('ev', true); }
+  try{ okOr(await post('/evplan', { plans })); showMessage({ type: 'ok', text: t('EV plans sent to the bot: {n}.', { n: plans.length }) }); pull('ev', true); }
   catch(e){ noticeBox(t('Bot request failed: {err}', { err: e.message })); }
 }
 async function delEv(){
@@ -126,12 +126,24 @@ async function doImport(path, ack){
     if(!exp) throw new Error('unexpected response');
     if(!exp.pokemon.length) return;
     const p = runImport(exp); if(!p) return;
-    await p;
+    await p; pcSeen = partySeen = undefined;
     if(ack && exp.id) await fetch(url('/outbox/ack?id=' + encodeURIComponent(exp.id)), { method: 'POST', signal: AbortSignal.timeout(5000) }).catch(() => {});
   }catch(e){
     cooldownUntil = Date.now() + 30000; // hata sonrası otomatik tekrar denemeden önce bekle
     noticeBox(t('Bot import failed: {err}', { err: e.message }));
   }finally{ busy = false; }
+}
+
+let pcSeen, partySeen;   // ping.pcUpdated / partyRev değişince oyun EV'leri yenilenir
+async function syncFrom(path){
+  const exp = parsePcExport(JSON.stringify(await get(path, 30000).catch(() => null)));
+  if(exp) await syncGameEvs(pcToMons(exp).mons);
+  return !!exp;
+}
+async function syncGame(d){
+  if(!d){ partySeen = undefined; return; }
+  if(d.pcUpdated && d.pcUpdated !== pcSeen && await syncFrom('/pc')) pcSeen = d.pcUpdated;
+  if(d.partyRev !== undefined && d.partyRev !== partySeen && await syncFrom('/party')) partySeen = d.partyRev;   // parti PC'den sonra: güncel olan o
 }
 
 async function poll(){
@@ -140,6 +152,7 @@ async function poll(){
     const d = await ping(); show(d);
     if(d?.pending > 0 && Date.now() > cooldownUntil) await doImport('/outbox', true);
     for(const k in L){ const l = L[k]; if(d && (!l.synced || (d[l.ping] !== undefined && d[l.ping] !== l.rev))) await pull(k); if(!d) l.synced = false; }   // bot kapandı: tekrar bağlanınca tam eşitleme
+    await syncGame(d);
   }
   timer = setTimeout(poll, port ? 3000 : 10000);
 }

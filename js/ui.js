@@ -5,9 +5,9 @@ import { PLACEHOLDER, cropSprite } from './sprites.js';
 import { calcMon, effLevel, hiddenPower, HP_TYPES } from './stats.js';
 import { t } from './i18n.js';
 import { confirmBox } from './dialog.js';
-import { mons, on, setView, bulkView, stageAvailable, megaAvailable, setSel, selectAll, refreshView, setEv, resetEvs, evTotal, evsChanged, EV_MAX, EV_TOTAL, relUids, protUids, evPlans, evDone } from './state.js';
+import { mons, on, setView, bulkView, stageAvailable, megaAvailable, setSel, selectAll, refreshView, setEv, resetEvs, evTotal, evsChanged, EV_MAX, EV_TOTAL, relUids, protUids, evPlans, evDone, planOf, origEvs, evNeed, evFinished } from './state.js';
 import { game } from './game.js';
-import { compileSearch } from './search.js';
+import { compileSearch, evStat } from './search.js';
 import { ITEMS, ABILITIES, itemOptions, ownAb, abActive, modText, stageOf } from './mods.js';
 
 const $  = sel => document.querySelector(sel);
@@ -92,7 +92,7 @@ function ctrlHTML(m, i){ // i: radyo grup adı eki (kart indeksi veya 'M' = moda
 
 /* ---------- filtre / sıralama (yalnızca görünüm; envanter sırası değişmez) ---------- */
 const IVK = ['HP','Atk','Def','SpA','SpD','Spe'];
-const F = { q:'', nature:'', type:'', minIV:0, minLv:0, perfect:0, shiny:false, form:false, hp:'', sort:'', dir:1, onlySel:false, ev:false, sp:new Set(), ab:new Set() };
+const F = { q:'', nature:'', type:'', minIV:0, minLv:0, perfect:0, shiny:false, form:false, hp:'', sort:'', dir:1, onlySel:false, ev:'', sp:new Set(), ab:new Set() };
 /* Kayıtlı filtreler: kriterler saklanır (Pokémon listesi değil); seçilince her seferinde güncel envantere uygulanır */
 try{ localStorage.removeItem('ivcalc.filters.v1'); }catch(e){}   // eski kayıtlı filtreler kaldırıldı
 const nk = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -100,7 +100,7 @@ const abilsOf = m => (m.eff?.ownAbilities ?? [m.ability]).map(nk);   // türün 
 const hpChip = m => { const ty = hiddenPower(m.ivs); return `<span class="type-icon t-${ty}" style="width:auto;padding:0 8px">${ty.toUpperCase()}</span>`; };
 const isForm = m => +m.dex >= 3000 || +m.gform > 0 || (!!m.eff && !m.eff.isMega && m.eff.id !== m.eff.base?.species); // alternatif form (bölgesel, shadow, baby, event…)
 const perfect = m => IVK.filter(k => STATS.get(m.ivs, k) >= 31).length;
-const SORTS = { name:m => (m.eff?.label ?? m.name).toLowerCase(), level:m => m.level ?? 0, nature:m => m.nature ?? '', iv:tv, perfect,
+const SORTS = { need:m => evNeed(m, evStat(F.q)), name:m => (m.eff?.label ?? m.name).toLowerCase(), level:m => m.level ?? 0, nature:m => m.nature ?? '', iv:tv, perfect,
   ...Object.fromEntries(IVK.map(k => [k.toLowerCase(), m => STATS.get(m.ivs, k)])) };
 let qc = { q: '', f: null };   // derlenmiş arama (aynı sorgu için yeniden derlenmez)
 const passes = m => {
@@ -111,7 +111,9 @@ const passes = m => {
   if(F.form && !isForm(m)) return false;
   if(F.hp && hiddenPower(m.ivs) !== F.hp) return false;
   if(F.onlySel && !m.sel) return false;
-  if(F.ev && !evPlans.has(String(m.uid)) && !evsChanged(m)) return false;   // bottaki plan ya da gönderilmemiş taslak
+  if(F.ev === 'plan' && !planOf(m)) return false;
+  if(F.ev === 'need' && !evNeed(m)) return false;
+  if(F.ev === 'done' && !evFinished(m)) return false;
   if(F.sp.size && !F.sp.has(m.name)) return false;
   // seçili ability türün ability'leriyle hiç kesişmiyorsa o Pokémon için ability filtresi yokmuş gibi sayılır (tür seçiliyken)
   if(F.ab.size && (!F.sp.size || abilsOf(m).some(k => F.ab.has(k))) && !F.ab.has(nk(m.ability))) return false;
@@ -153,8 +155,8 @@ function initFilter(){
   if(el.dataset.sig === sig) return; el.dataset.sig = sig;
   const num = (id, lbl, max, v) => `<label class="fld"><span>${lbl}</span><input id="${id}" class="inp" type="number" inputmode="numeric" min="0" max="${max}" placeholder="0" value="${v || ''}"></label>`;
   el.innerHTML = `<div class="f-row">
-      <input id="fq" class="inp f-search" type="search" placeholder="Search: pika, timid, spa&gt;30, abil static…" title="Comma separated, all must match. Column prefix: pokemon, abil, nature, item, move, gender, ot, lv, atk, def, spa, spd, spe, hp, iv. Compare: spa&gt;30, lv&gt;=50" aria-label="Search" value="${esc(F.q)}">
-      <select id="fsort" class="pick" aria-label="Sort by">${opt('', 'Sort: inventory order')}${[['name','Name'],['level','Level'],['nature','Nature'],['iv','IV total'],['perfect','Perfect IVs (31)'],...IVK.map(k => [k.toLowerCase(), k + ' IV'])].map(([v, t]) => opt(v, t)).join('')}</select>
+      <input id="fq" class="inp f-search" type="search" placeholder="Search: pika, timid, spa&gt;30, ev atk…" title="Comma separated, all must match. Column prefix: pokemon, abil, nature, item, move, gender, ot, lv, atk, def, spa, spd, spe, hp, iv. Compare: spa&gt;30, lv&gt;=50" aria-label="Search" value="${esc(F.q)}">
+      <select id="fsort" class="pick" aria-label="Sort by">${opt('', 'Sort: inventory order')}${[['need','EV left'],['name','Name'],['level','Level'],['nature','Nature'],['iv','IV total'],['perfect','Perfect IVs (31)'],...IVK.map(k => [k.toLowerCase(), k + ' IV'])].map(([v, t]) => opt(v, t)).join('')}</select>
       <button class="mini" id="fdir" title="Toggle ascending / descending"></button>
       <button class="mini" id="ftoggle" aria-expanded="false" aria-controls="filters">Filters</button>
     </div>
@@ -164,18 +166,18 @@ function initFilter(){
       <select id="fhp" class="pick" aria-label="Hidden Power">${opt('', 'Hidden Power: any')}${HP_TYPES.map(n => opt(n, 'HP ' + pretty(n))).join('')}</select>
       ${num('fiv', 'IV ≥', 186, F.minIV)}${num('fpf', '31s ≥', 6, F.perfect)}${num('flv', 'Lv ≥', 100, F.minLv)}
       <label class="chip"><input id="fsh" type="checkbox"${F.shiny ? ' checked' : ''}><span>★ Shiny</span></label>
-      <label class="chip"><input id="ffm" type="checkbox"${F.form ? ' checked' : ''}><span>◆ Forms</span></label>
-      <label class="chip"><input id="fos" type="checkbox"${F.onlySel ? ' checked' : ''}><span>☑ Selected only</span></label>
-      <label class="chip" title="Pokémon with an EV plan on the PC or changed EVs"><input id="fev" type="checkbox"${F.ev ? ' checked' : ''}><span>📤 EV plan</span></label>
+      <label class="chip"><input id="ffm" type="checkbox"${F.form ? ' checked' : ''}><span>Forms</span></label>
+      <label class="chip"><input id="fos" type="checkbox"${F.onlySel ? ' checked' : ''}><span>Selected only</span></label>
+      <select id="fev" class="pick" aria-label="EV">${opt('', 'EV: any')}${opt('plan', 'EV: has plan')}${opt('need', 'EV: needs training')}${opt('done', 'EV: done')}</select>
       ${msShell('fsp', 'Pokémon')}${msShell('fab', 'Ability')}
       <span class="f-end"><span id="fcnt"></span><button class="mini" id="fclr">Reset</button></span>
     </div>`;
   fillMsAll();
-  $('#fnat').value = F.nature; $('#ftype').value = F.type; $('#fhp').value = F.hp; $('#fsort').value = F.sort;
+  $('#fnat').value = F.nature; $('#ftype').value = F.type; $('#fhp').value = F.hp; $('#fsort').value = F.sort; $('#fev').value = F.ev;
 }
 function initFilterEvents(){
   const set = () => { Object.assign(F, { q: $('#fq').value.trim().toLowerCase(), nature: $('#fnat').value, type: $('#ftype').value, hp: $('#fhp').value,
-    minIV: +$('#fiv').value || 0, perfect: +$('#fpf').value || 0, minLv: +$('#flv').value || 0, shiny: $('#fsh').checked, form: $('#ffm').checked, onlySel: $('#fos').checked, ev: $('#fev').checked, sort: $('#fsort').value }); renderGrid(); };
+    minIV: +$('#fiv').value || 0, perfect: +$('#fpf').value || 0, minLv: +$('#flv').value || 0, shiny: $('#fsh').checked, form: $('#ffm').checked, onlySel: $('#fos').checked, ev: $('#fev').value, sort: $('#fsort').value }); renderGrid(); };
   const el = $('#filters'); let t;
   el.addEventListener('input', e => { if(e.target.classList.contains('ms-q')) return msHide(e.target.closest('.ms')); clearTimeout(t); t = setTimeout(set, 150); });
   el.addEventListener('change', e => {
@@ -188,8 +190,16 @@ function initFilterEvents(){
     if(e.target.id === 'fdir'){ F.dir = -F.dir; renderGrid(); }
     else if(e.target.id === 'ftoggle'){ const o = el.classList.toggle('open'); e.target.setAttribute('aria-expanded', o); }
     else if(e.target.classList.contains('ms-clr')){ (e.target.closest('.ms').id === 'fsp' ? F.sp : F.ab).clear(); renderGrid(); }
-    else if(e.target.id === 'fclr'){ Object.assign(F, { q:'', nature:'', type:'', minIV:0, minLv:0, perfect:0, shiny:false, form:false, hp:'', sort:'', dir:1, onlySel:false, ev:false }); F.sp.clear(); F.ab.clear(); el.dataset.sig = ''; renderGrid(); }
+    else if(e.target.id === 'fclr'){ Object.assign(F, { q:'', nature:'', type:'', minIV:0, minLv:0, perfect:0, shiny:false, form:false, hp:'', sort:'', dir:1, onlySel:false, ev:'' }); F.sp.clear(); F.ab.clear(); el.dataset.sig = ''; renderGrid(); }
   });
+}
+
+/* kartta: oyundaki EV, plan ve kalan kolonları */
+function evBoxHTML(m){
+  const p = planOf(m), g = origEvs(m), rows = STAT_ORDER.filter(s => +g[s.key] || +p?.[s.key]);
+  if(!rows.length) return '';
+  return `<table><tr><th>EV</th><th>${t('Game')}</th><th>${t('Plan')}</th><th>${t('Left')}</th></tr>${rows.map(s => { const left = evNeed(m, s.key);
+    return `<tr><td>${s.key}</td><td>${+g[s.key] || 0}</td><td>${p ? +p[s.key] || 0 : '—'}</td><td class="${left ? 'left' : ''}">${p ? left : '—'}</td></tr>`; }).join('')}</table>`;
 }
 
 export function renderGrid(){
@@ -210,7 +220,8 @@ export function renderGrid(){
     node.classList.toggle('inrel', relUids.has(String(m.uid)));
     node.classList.toggle('inprot', protUids.has(String(m.uid)));
     node.classList.toggle('inev', evPlans.has(String(m.uid)));
-    node.classList.toggle('evdone', evDone.has(String(m.uid)));
+    node.classList.toggle('evdone', evFinished(m));
+    node.querySelector('.evbox').innerHTML = evBoxHTML(m);
     node.querySelector('.name').textContent = (m.eff?.label ?? m.name) + (m.loading ? ' ⏳' : '');
     node.querySelector('.lvl').textContent = t('Lv. {l} · {n} Nature', { l: m.view.lvl100 ? 100 : (m.level ?? '?'), n: m.nature });
     node.querySelector('.ability').textContent = m.abName ?? m.ability;
@@ -368,6 +379,7 @@ function renderModal(m){
       <td style="color:${STAT_COLORS[s.key]}">${s.label}${arrow(s.key)}</td>
       <td class="v100">${m.calc?.[s.key]!=null ? statVal(m, s.key) : '<span class="na">…</span>'}</td>
       <td class="iv">${STATS.get(m.ivs,s.key)}</td>
+      <td class="na">${+origEvs(m)[s.key] || 0}</td>
       <td class="ev"><input class="evin" type="number" inputmode="numeric" min="0" max="${EV_MAX}" data-k="${s.key}" aria-label="${s.label} EV" value="${STATS.get(m.evs,s.key)}"></td>
       <td class="bfc">${BUFF_KEYS.includes(s.key) ? buffBtns(s.key, m.buff?.[s.key] || 0) : '<span class="na">—</span>'}</td>
     </tr>`).join('');
@@ -519,7 +531,7 @@ function fillId(row, m){
 document.addEventListener('click', e => {
   const b = e.target.closest('.cp'); if(!b) return;
   e.stopPropagation(); e.preventDefault();
-  navigator.clipboard.writeText(b.dataset.cp).then(() => { const o = b.textContent; b.textContent = '✓'; setTimeout(() => { b.textContent = o; }, 900); showMessage({ type:'ok', text:t('✔ Copied: {v}', { v: b.dataset.cp }) }); }, () => showMessage({ type:'err', text:t('✖ Could not copy: {l}', { l: b.dataset.cp }) }));
+  navigator.clipboard.writeText(b.dataset.cp).then(() => { const o = b.textContent; b.textContent = '✓'; setTimeout(() => { b.textContent = o; }, 900); showMessage({ type:'ok', text:t('Copied: {v}', { v: b.dataset.cp }) }); }, () => showMessage({ type:'err', text:t('✖ Could not copy: {l}', { l: b.dataset.cp }) }));
 }, true);
 
 export function initUI({ remove, clearAll }){

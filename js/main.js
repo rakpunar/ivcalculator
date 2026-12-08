@@ -21,13 +21,13 @@ btnAdd.addEventListener('click', () => {
   try{
     mon = parseMon(text);
   }catch(err){
-    showMessage({ type:'err', text:'⚠ ' + err.message });
+    showMessage({ type:'err', text:'' + err.message });
     return;
   }
   addMon(mon);
   showMessage({
     type:'ok',
-    text:t('✔ {name} added to inventory (Total IV: {iv}/186) — fetching details in background.', { name: mon.name, iv: [...Object.entries(mon.ivs)].reduce((s,[,v])=>s+v,0) })
+    text:t('{name} added to inventory (Total IV: {iv}/186) — fetching details in background.', { name: mon.name, iv: [...Object.entries(mon.ivs)].reduce((s,[,v])=>s+v,0) })
   });
   paste.value = '';
 });
@@ -46,12 +46,12 @@ async function readShot(file){
       status.textContent = t('⏳ {label} {pct}% — this can take a while, please wait…', { label, pct: Math.round(pct) });
     });
     paste.value = text;
-    showMessage({ type:'ok', text:t('✔ Image read. Check the text, then click Add.') + (warnings.length ? ' ⚠ ' + warnings.join('; ') : '') });
+    showMessage({ type:'ok', text:t('Image read. Check the text, then click Add.') + (warnings.length ? ' ' + warnings.join('; ') : '') });
   }catch(err){
-    showMessage({ type:'err', text:'⚠ ' + err.message });
+    showMessage({ type:'err', text:'' + err.message });
   }
   status.classList.remove('show');
-  btnShot.disabled = btnClip.disabled = false; btnClip.textContent = '📋 Paste image from clipboard';
+  btnShot.disabled = btnClip.disabled = false; btnClip.textContent = 'Paste image from clipboard';
 }
 btnShot.addEventListener('click', () => shotFile.click());
 btnClip.addEventListener('click', async () => {
@@ -60,9 +60,9 @@ btnClip.addEventListener('click', async () => {
       const type = item.types.find(t => t.startsWith('image/'));
       if(type) return readShot(new File([await item.getType(type)], 'clipboard', { type }));
     }
-    showMessage({ type:'err', text:t('⚠ No image in the clipboard. Copy a screenshot first.') });
+    showMessage({ type:'err', text:t('No image in the clipboard. Copy a screenshot first.') });
   }catch(err){ // izin reddi / tarayıcı desteklemiyor: Ctrl+V her zaman çalışır
-    showMessage({ type:'err', text:t('⚠ Could not read the clipboard. Press Ctrl+V on the page instead.') });
+    showMessage({ type:'err', text:t('Could not read the clipboard. Press Ctrl+V on the page instead.') });
   }
 });
 shotFile.addEventListener('change', () => { readShot(shotFile.files[0]); shotFile.value = ''; });

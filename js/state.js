@@ -53,10 +53,10 @@ async function runOne(mon){
     mon.natDesc = natDescOf(ni);
     await loadMoveMeta(mon);
     mon.loading = false;
-    if(queue.length < 3) message('ok', t('✔ {name}: stat data updated.', { name: mon.name }));
+    if(queue.length < 3) message('ok', t('{name}: stat data updated.', { name: mon.name }));
   }catch(err){
     mon.err = err.message; mon.loading = false;
-    message('err', t('⚠ {name}: could not fetch data ({err}); will retry in tooltip/modal.', { name: mon.name, err: err.message }));
+    message('err', t('{name}: could not fetch data ({err}); will retry in tooltip/modal.', { name: mon.name, err: err.message }));
   }
   saveInventory();
   emit('grid');
@@ -97,7 +97,7 @@ export function setView(mon, patch){
   saveInventory();
   emit('grid'); // radyolar anında güncellenir
   refreshView(mon).then(() => { saveInventory(); emit('grid'); emit('mon', mon); })
-    .catch(err => message('err', `⚠ ${mon.name}: ${err.message}`));
+    .catch(err => message('err', `${mon.name}: ${err.message}`));
 }
 
 /** Seçili Pokémon varsa onlara, yoksa tümüne uygular. Uygulanamayan evrim aşamasını atlar. */
@@ -113,7 +113,7 @@ export function bulkView(patch){
   (async () => {
     for(let i = 0; i < changed.length; i += 8){
       await Promise.all(changed.slice(i, i + 8).map(m => refreshView(m).then(() => emit('mon', m))
-        .catch(err => message('err', `⚠ ${m.name}: ${err.message}`))));
+        .catch(err => message('err', `${m.name}: ${err.message}`))));
       emit('grid');
     }
     saveInventory();
@@ -165,14 +165,14 @@ export function removeMon(index){
   const [m] = mons.splice(index,1);
   saveInventory();
   emit('grid');
-  if(m) message('ok', t('🗑 {name} removed from inventory.', { name: m.name }));
+  if(m) message('ok', t('{name} removed from inventory.', { name: m.name }));
   return m;
 }
 
 /** botun salma koruma listesi (uid) ve EV taslakları (uid → {name,dex,target}); değişince kartlar yeniden çizilir */
-export const protUids = new Set(), evPlans = new Map(), evDone = new Set();   // evDone: botta Done ile bitirilen planlar
+export const protUids = new Set(), evPlans = new Map(), evDone = new Map();   // evDone: botta Done ile bitirilen planlar
 export function setProtList(uids){ protUids.clear(); uids.forEach(u => protUids.add(String(u))); emit('grid'); return protUids.size; }
-export function setEvPlans(o){ evPlans.clear(); evDone.clear(); Object.entries(o ?? {}).forEach(([u, p]) => p?.done ? evDone.add(String(u)) : evPlans.set(String(u), p)); emit('grid'); return evPlans.size; }
+export function setEvPlans(o){ evPlans.clear(); evDone.clear(); Object.entries(o ?? {}).forEach(([u, p]) => p?.done ? evDone.set(String(u), p) : evPlans.set(String(u), p)); emit('grid'); return evPlans.size; }
 
 /** botun salma listesi (uid'ler); değişince kartlar yeniden çizilir */
 export const relUids = new Set();
@@ -185,7 +185,7 @@ export function clearAll(){
   mons.length = 0;
   saveInventory();
   emit('grid');
-  message('ok', t('🗑 Inventory cleared.'));
+  message('ok', t('Inventory cleared.'));
 }
 
 /* ---------- EV düzenleme: ilk girilen değerler (evs0) saklanır, istenince geri dönülür ---------- */
@@ -194,6 +194,29 @@ export const evTotal = m => EV_KEYS.reduce((s, k) => s + (m.evs?.[k] || 0), 0);
 export const origEvs = m => (m.evs0 ??= { ...m.evs });
 export const evsChanged = m => EV_KEYS.some(k => (m.evs?.[k] || 0) !== (origEvs(m)[k] || 0));
 async function recalc(m){ m.calc = await calcMon(m); saveInventory(); }
+/* evs0 = oyundaki gerçek EV, plan = sitedeki taslak ya da bottaki hedef */
+const evSum = o => EV_KEYS.reduce((s, k) => s + (+o?.[k] || 0), 0);
+export function planOf(m){
+  if(evsChanged(m)) return m.evs;
+  const p = evPlans.get(String(m.uid)) ?? evDone.get(String(m.uid));
+  return p?.target ? Object.fromEntries(EV_KEYS.map(k => [k, +p.target[k.toLowerCase()] || 0])) : null;
+}
+/** plana göre kasılacak EV; k verilmezse tüm statların toplamı */
+export function evNeed(m, k){
+  const p = planOf(m), g = origEvs(m);
+  return p ? (k ? [k] : EV_KEYS).reduce((s, x) => s + Math.max(0, (+p[x] || 0) - (+g[x] || 0)), 0) : 0;
+}
+// plan yoksa: toplam 508+ ise kasma bitmiş sayılır
+export const evFinished = m => evDone.has(String(m.uid)) || (planOf(m) ? !evNeed(m) : evSum(origEvs(m)) >= 508);
+/** bottaki güncel PC'den oyun EV'lerini yeniler; sitedeki taslak korunur */
+export async function syncGameEvs(list){
+  const game = new Map(list.filter(x => x.uid).map(x => [String(x.uid), x.evs]));
+  const changed = mons.filter(m => { const g = game.get(String(m.uid)); return g && EV_KEYS.some(k => (+origEvs(m)[k] || 0) !== g[k]); });
+  if(!changed.length) return;
+  for(const m of changed){ const g = game.get(String(m.uid)); if(!evsChanged(m)) m.evs = { ...g }; m.evs0 = { ...g }; }
+  await Promise.all(changed.map(async m => { if(m.base) m.calc = await calcMon(m); }));
+  saveInventory(); emit('grid');
+}
 /** tek stat EV'si: 0..252, toplam 510'u aşarsa kalan kadar kısılır */
 export function setEv(m, k, v){
   origEvs(m);
@@ -246,7 +269,7 @@ function saveNow(){
     localStorage.setItem(wsKey(), JSON.stringify(mons.map(m => ({ ...exportMon(m), view:m.view, sel:!!m.sel }))));
     fire('saved');
   }catch(e){
-    if(!quotaWarned){ quotaWarned = true; message('err', t('⚠ Browser storage is full: the inventory could not be saved.')); }
+    if(!quotaWarned){ quotaWarned = true; message('err', t('Browser storage is full: the inventory could not be saved.')); }
   }
 }
 
@@ -259,7 +282,7 @@ export function loadInventory(){
     if(view.stage === 'mega'){ view.stage = 'current'; view.mega = true; } // eski kayıt göçü
     mons.push(Object.assign({ evs:{}, ivs:{}, moves:[], loading:true }, d, { view }));
   });
-  if(mons.length) message('ok', t('✔ {n} Pokémon restored from browser storage.', { n: mons.length }));
+  if(mons.length) message('ok', t('{n} Pokémon restored from browser storage.', { n: mons.length }));
   emit('grid');
   mons.forEach(enqueueDataFetch);
 }
