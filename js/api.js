@@ -61,7 +61,7 @@ export async function fetchJSON(url){
   throw err;
 }
 
-const prettyStat = n => ({ attack:'Atk', defense:'Def', 'special-attack':'SpA', 'special-defense':'SpD', speed:'Spe', hp:'HP' }[n] ?? n);
+const prettyStat = n => ({ attack:'ATK', defense:'DEF', 'special-attack':'SPATK', 'special-defense':'SPDEF', speed:'SPD', hp:'HP' }[n] ?? n);
 const prettyAb = x => String(x);
 
 /* ---------- ability ---------- */

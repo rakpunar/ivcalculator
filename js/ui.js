@@ -1,5 +1,5 @@
 /* UI: envanter grid (template), modal (template), tooltip, mesajlar */
-import { STAT_ORDER, STAT_COLORS, STATS, CAT_ICON } from './data.js';
+import { STAT_ORDER, STAT_COLORS, STAT_LABEL, STATS, CAT_ICON } from './data.js';
 import { natureDesc, natDescOf, moveMeta, imgSrc } from './api.js';
 import { PLACEHOLDER, cropSprite } from './sprites.js';
 import { calcMon, effLevel, hiddenPower, HP_TYPES } from './stats.js';
@@ -155,8 +155,8 @@ function initFilter(){
   if(el.dataset.sig === sig) return; el.dataset.sig = sig;
   const num = (id, lbl, max, v) => `<label class="fld"><span>${lbl}</span><input id="${id}" class="inp" type="number" inputmode="numeric" min="0" max="${max}" placeholder="0" value="${v || ''}"></label>`;
   el.innerHTML = `<div class="f-row">
-      <input id="fq" class="inp f-search" type="search" placeholder="Search: pika, timid, spa&gt;30, ev atk…" title="Comma separated, all must match. Column prefix: pokemon, abil, nature, item, move, gender, ot, lv, atk, def, spa, spd, spe, hp, iv. Compare: spa&gt;30, lv&gt;=50" aria-label="Search" value="${esc(F.q)}">
-      <select id="fsort" class="pick" aria-label="Sort by">${opt('', 'Sort: inventory order')}${[['need','EV left'],['name','Name'],['level','Level'],['nature','Nature'],['iv','IV total'],['perfect','Perfect IVs (31)'],...IVK.map(k => [k.toLowerCase(), k + ' IV'])].map(([v, t]) => opt(v, t)).join('')}</select>
+      <input id="fq" class="inp f-search" type="search" placeholder="Search: pika, timid, spatk&gt;30, ev atk…" title="Comma separated, all must match. Column prefix: pokemon, abil, nature, item, move, gender, ot, lv, atk, def, spd (speed), spatk, spdef, hp, iv. EV plan: ev atk. Compare: spatk&gt;30, lv&gt;=50" aria-label="Search" value="${esc(F.q)}">
+      <select id="fsort" class="pick" aria-label="Sort by">${opt('', 'Sort: inventory order')}${[['need','EV left'],['name','Name'],['level','Level'],['nature','Nature'],['iv','IV total'],['perfect','Perfect IVs (31)'],...IVK.map(k => [k.toLowerCase(), STAT_LABEL(k) + ' IV'])].map(([v, t]) => opt(v, t)).join('')}</select>
       <button class="mini" id="fdir" title="Toggle ascending / descending"></button>
       <button class="mini" id="ftoggle" aria-expanded="false" aria-controls="filters">Filters</button>
     </div>
@@ -199,7 +199,7 @@ function evBoxHTML(m){
   const p = planOf(m), g = origEvs(m), rows = STAT_ORDER.filter(s => +g[s.key] || +p?.[s.key]);
   if(!rows.length) return '';
   return `<table><tr><th>EV</th><th>${t('Game')}</th><th>${t('Plan')}</th><th>${t('Left')}</th></tr>${rows.map(s => { const left = evNeed(m, s.key);
-    return `<tr><td>${s.key}</td><td>${+g[s.key] || 0}</td><td>${p ? +p[s.key] || 0 : '—'}</td><td class="${left ? 'left' : ''}">${p ? left : '—'}</td></tr>`; }).join('')}</table>`;
+    return `<tr><td>${s.label}</td><td>${+g[s.key] || 0}</td><td>${p ? +p[s.key] || 0 : '—'}</td><td class="${left ? 'left' : ''}">${p ? left : '—'}</td></tr>`; }).join('')}</table>`;
 }
 
 export function renderGrid(){

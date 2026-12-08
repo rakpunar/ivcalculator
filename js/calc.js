@@ -21,7 +21,7 @@ for(const id of Object.keys(G.dex).map(Number).filter(id => id > 0)){
   byLabel.set(l.toLowerCase(), id); labelOf[id] = l;
 }
 
-const short = { attack: 'Atk', defense: 'Def', 'special-attack': 'SpA', 'special-defense': 'SpD', speed: 'Spe' };
+const short = { attack: 'ATK', defense: 'DEF', 'special-attack': 'SPATK', 'special-defense': 'SPDEF', speed: 'SPD' };
 $('nature').innerHTML = (await Promise.all([...NATURES].sort().map(async n => {
   const i = await natureInfo(n);
   return `<option value="${n}"${n === 'Hardy' ? ' selected' : ''}>${n}${i.inc ? ` (+${short[i.inc]} −${short[i.dec]})` : ' (nötr)'}</option>`;

@@ -1,11 +1,11 @@
 /* PC arama sözdizimi (ProBot PcSearch.cs ile aynı): virgülle ayrılmış terimler, hepsi sağlanmalı.
    "pika, timi, 31" · "pokemon pika, abil timi, spa 31" (kolon adı ≥3 harf önek olabilir) · "spa>30", "lv >50", "iv>=150" */
 import { hiddenPower } from './stats.js';
-import { evNeed } from './state.js';
+import { planOf } from './state.js';
 // IV sırası oyundaki gibi: Atk, Def, Spe, SpA, SpD, HP
 const IVK = ['Atk', 'Def', 'Spe', 'SpA', 'SpD', 'HP'];
 const ALIAS = { pokemon:'name', poke:'name', name:'name', lv:'lv', level:'lv', nature:'nature', ability:'ability', abilty:'ability', abiltiy:'ability', item:'item',
-  ot:'ot', nick:'ot', nickname:'ot', move:'move', gender:'gender', atk:'iv0', def:'iv1', spe:'iv2', speed:'iv2', spa:'iv3', spatk:'iv3', spd:'iv4', spdef:'iv4', spdf:'iv4', hp:'iv5',
+  ot:'ot', nick:'ot', nickname:'ot', move:'move', gender:'gender', atk:'iv0', def:'iv1', spd:'iv2', speed:'iv2', spe:'iv2', spatk:'iv3', spa:'iv3', spdef:'iv4', spdf:'iv4', hp:'iv5',
   iv:'ivt', ivt:'ivt', total:'ivt' };
 const NUMCOL = c => c === 'lv' || c === 'ivt' || /^iv\d$/.test(c);
 
@@ -31,13 +31,13 @@ const col = tok => {
 };
 const OPS = { '>': (a, b) => a > b, '<': (a, b) => a < b, '>=': (a, b) => a >= b, '<=': (a, b) => a <= b, '=': (a, b) => a === b };
 
-const STAT = { hp:'HP', atk:'Atk', def:'Def', spa:'SpA', spd:'SpD', spe:'Spe' };
+const STAT = { hp:'HP', atk:'Atk', def:'Def', spatk:'SpA', spa:'SpA', spdef:'SpD', spd:'Spe', speed:'Spe', spe:'Spe' };
 /** sorgudaki "ev atk" teriminin statı (kalan EV sıralaması için) */
 export const evStat = q => STAT[/(?:^|,)\s*ev\s+(\w+)/i.exec(q)?.[1]?.toLowerCase()];
 
 function term(t){
-  const ev = /^ev(?:\s+(hp|atk|def|spa|spd|spe))?$/i.exec(t);
-  if(ev) return r => evNeed(r.mon, STAT[ev[1]?.toLowerCase()]) > 0;
+  const ev = /^ev(?:\s+(hp|atk|def|spatk|spa|spdef|spd|speed|spe))?$/i.exec(t);
+  if(ev){ const k = STAT[ev[1]?.toLowerCase()]; return r => { const p = planOf(r.mon); return !!p && (!k || +p[k] > 0); }; }
   let m = /^([^\s<>=]+)\s*(>=|<=|>|<|=)\s*(\d+)$/.exec(t), c;
   if(m && (c = col(m[1])) && NUMCOL(c)){ const v = +m[3], f = OPS[m[2]]; return r => f(num(r, c), v); }
   m = /^(\S+)\s+(.+)$/.exec(t);

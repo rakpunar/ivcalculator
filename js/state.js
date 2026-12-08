@@ -197,9 +197,9 @@ async function recalc(m){ m.calc = await calcMon(m); saveInventory(); }
 /* evs0 = oyundaki gerçek EV, plan = sitedeki taslak ya da bottaki hedef */
 const evSum = o => EV_KEYS.reduce((s, k) => s + (+o?.[k] || 0), 0);
 export function planOf(m){
-  if(evsChanged(m)) return m.evs;
-  const p = evPlans.get(String(m.uid)) ?? evDone.get(String(m.uid));
-  return p?.target ? Object.fromEntries(EV_KEYS.map(k => [k, +p.target[k.toLowerCase()] || 0])) : null;
+  const t = evPlans.get(String(m.uid))?.target ?? evDone.get(String(m.uid))?.target;
+  const p = evsChanged(m) ? m.evs : t && Object.fromEntries(EV_KEYS.map(k => [k, +t[k.toLowerCase()] || 0]));
+  return evSum(p) ? p : null;   // hepsi 0 olan plan, plan sayılmaz
 }
 /** plana göre kasılacak EV; k verilmezse tüm statların toplamı */
 export function evNeed(m, k){

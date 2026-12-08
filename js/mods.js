@@ -1,6 +1,7 @@
 /* Stat çarpanı veren eşya / ability tabloları (standart oyun kuralları). Seçim mon.view.item / mon.view.abil ile tutulur;
    hesaplama calcMon'da yapılır. Koşullu olanlar (hava, durum, arazi) "etkin" kabul edilir: seçmek = koşul sağlanıyor.
    Çarpanlar nature'dan sonra uygulanır (çarpım sırası göz ardı edilir, aşağı yuvarlanır). */
+import { STAT_LABEL } from './data.js';
 const only = (...ids) => ids;   // tür kısıtı: base.species (ulusal dex) listesi
 export const ITEMS = {
   'choice-band':   { n: 'Choice Band',   mul: { Atk: 1.5 } },
@@ -95,7 +96,7 @@ export const ABILITIES = {   // c = koşul (yoksa sabit etki: kendi ability'si i
   'intrepid-sword': { n: 'Intrepid Sword', stg: { Atk: 1 }, c: 'on switch-in' },
   'dauntless-shield': { n: 'Dauntless Shield', stg: { Def: 1 }, c: 'on switch-in' },
   'beast-boost': { n: 'Beast Boost', stgHigh: 1, c: 'after a KO' },   // en yüksek stat +1
-  'download':    { n: 'Download', stg: { Atk: 1 }, c: 'switch-in, foe Def < SpD' },   // shortcut: yalnız Atk hali; SpA için kademe düğmesi
+  'download':    { n: 'Download', stg: { Atk: 1 }, c: 'switch-in, foe DEF < SPDEF' },   // shortcut: yalnız Atk hali; SpA için kademe düğmesi
   'unburden':    { n: 'Unburden', mul: { Spe: 2 }, c: 'held item used/lost' },
   'plus':        { n: 'Plus',  mul: { SpA: 1.5 }, c: 'ally has Plus/Minus' },
   'minus':       { n: 'Minus', mul: { SpA: 1.5 }, c: 'ally has Plus/Minus' },
@@ -111,7 +112,7 @@ export const ABILITIES = {   // c = koşul (yoksa sabit etki: kendi ability'si i
   'rocky-payload': { n: "Rocky Payload", mul: { Atk: 1.5, SpA: 1.5 }, c: 'Rock moves only' },
   'water-bubble': { n: "Water Bubble", mul: { Atk: 2, SpA: 2 }, c: 'Water moves only' },
   'commander': { n: "Commander", stg: { Atk: 2, Def: 2, SpA: 2, SpD: 2, Spe: 2 }, c: 'inside ally Dondozo' },
-  'protosynthesis':{ n: 'Protosynthesis', high: true, c: 'sun' },   // en yüksek stat ×1.3 (Spe ise ×1.5)
+  'protosynthesis':{ n: 'Protosynthesis', high: true, c: 'sun' },   // en yüksek stat ×1.3 (hız ise ×1.5)
   'quark-drive':   { n: 'Quark Drive',   high: true, c: 'electric terrain' },
 };
 const NK = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -122,8 +123,8 @@ export const itemKey = name => Object.keys(ITEMS).find(k => NK(ITEMS[k].n) === N
 /** Pokémon'un kendi ability'si stat tablosundaysa anahtarı ('' = etkisi yok) */
 export const ownAb = m => abKey(m.abName ?? m.ability) ?? '';
 export const itemOptions = m => Object.entries(ITEMS).filter(([, d]) => (!d.sp || d.sp.includes(m.base?.species)) && (!d.evo || m.eff?.canEvo)).map(([k, d]) => ({ k, n: d.n }));
-const fmt = mul => Object.entries(mul ?? {}).map(([s, v]) => `${s} ×${+v.toFixed(2)}`).join(', ') || '';
-const fmtStg = d => d?.stgHigh ? 'best stat +1 stage' : Object.entries(d?.stg ?? {}).map(([s, v]) => v >= 12 ? `${s} → +6` : `${s} ${v > 0 ? '+' : ''}${v} stage`).join(', ');
+const fmt = mul => Object.entries(mul ?? {}).map(([s, v]) => `${STAT_LABEL(s)} ×${+v.toFixed(2)}`).join(', ') || '';
+const fmtStg = d => d?.stgHigh ? 'best stat +1 stage' : Object.entries(d?.stg ?? {}).map(([s, v]) => v >= 12 ? `${STAT_LABEL(s)} → +6` : `${STAT_LABEL(s)} ${v > 0 ? '+' : ''}${v} stage`).join(', ');
 export const modText = (tbl, k) => (fmt(tbl[k]?.mul) || fmtStg(tbl[k]) || (tbl[k]?.high ? 'best stat ×1.3' : '')) + (tbl[k]?.c ? ` · if ${tbl[k].c}` : '');
 
 const stOf = { status: ['brn', 'tox'], poisoned: ['tox'], burned: ['brn'] };   // orbun verdiği durum ability koşulunu sağlar mı

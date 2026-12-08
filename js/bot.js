@@ -1,6 +1,7 @@
 /* ProHelper bot ile yerel bağlantı (127.0.0.1:47831-47835): durum rozeti, "Botdan al", bot -> site gönderimi */
 import { parsePcExport, runImport, pcToMons } from './import.js';
 import { t } from './i18n.js';
+import { STAT_ORDER } from './data.js';
 import { noticeBox, confirmBox } from './dialog.js';
 import { mons, on, relUids, setRelList, protUids, setProtList, evPlans, setEvPlans, evsChanged, EV_MAX, syncGameEvs } from './state.js';
 import { showMessage } from './ui.js';
@@ -51,7 +52,7 @@ function syncRel(){
 const post = async (path, body) => (await fetch(url(path), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) })).json();
 const okOr = r => { if(!r?.ok) throw new Error('rejected'); return r; };
 
-const IVN = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'], statLine = o => IVN.map(k => `${k} ${o?.[k] ?? 0}`).join(' / ');
+const IVN = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'], statLine = o => STAT_ORDER.map(s => `${s.label} ${o?.[s.key] ?? 0}`).join(' / ');
 /** korumalı Pokémon onay kutusu metni (ProBot önizlemesiyle aynı alanlar) */
 function preview(m){
   const g = String(m.gender ?? '').toUpperCase(), iv = IVN.reduce((a, k) => a + (+m.ivs?.[k] || 0), 0), ev = IVN.reduce((a, k) => a + (+m.evs?.[k] || 0), 0);
