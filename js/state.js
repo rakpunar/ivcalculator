@@ -206,8 +206,19 @@ export function evNeed(m, k){
   const p = planOf(m), g = origEvs(m);
   return p ? (k ? [k] : EV_KEYS).reduce((s, x) => s + Math.max(0, (+p[x] || 0) - (+g[x] || 0)), 0) : 0;
 }
+/** stat durumu: 'eq' plana eşit, 'over' planı aşmış, '' kasılacak ya da plan yok */
+export function evMark(m, k){
+  const p = planOf(m), g = +origEvs(m)[k] || 0, want = +p?.[k] || 0;
+  return !p ? '' : g > want ? 'over' : want && g === want ? 'eq' : '';
+}
+const botDone = m => !evsChanged(m) && evDone.has(String(m.uid));
+/** plan hâlâ açık mı (oyun EV'si plandan farklı: eksik ya da fazla); k verilirse yalnız planında o stat olanlar */
+export function evOpen(m, k){
+  const p = planOf(m), g = origEvs(m), differs = x => (+g[x] || 0) !== (+p[x] || 0);
+  return !!p && !botDone(m) && (k ? +p[k] > 0 && differs(k) : EV_KEYS.some(differs));
+}
 // plan yoksa: toplam 508+ ise kasma bitmiş sayılır
-export const evFinished = m => evDone.has(String(m.uid)) || (planOf(m) ? !evNeed(m) : evSum(origEvs(m)) >= 508);
+export const evFinished = m => botDone(m) || (planOf(m) ? !evOpen(m) : evSum(origEvs(m)) >= 508);
 /** bottaki güncel PC'den oyun EV'lerini yeniler; sitedeki taslak korunur */
 export async function syncGameEvs(list){
   const game = new Map(list.filter(x => x.uid).map(x => [String(x.uid), x.evs]));

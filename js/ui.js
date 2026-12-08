@@ -5,7 +5,7 @@ import { PLACEHOLDER, cropSprite } from './sprites.js';
 import { calcMon, effLevel, hiddenPower, HP_TYPES } from './stats.js';
 import { t } from './i18n.js';
 import { confirmBox } from './dialog.js';
-import { mons, on, setView, bulkView, stageAvailable, megaAvailable, setSel, selectAll, refreshView, setEv, resetEvs, evTotal, evsChanged, EV_MAX, EV_TOTAL, relUids, protUids, evPlans, evDone, planOf, origEvs, evNeed, evFinished } from './state.js';
+import { mons, on, setView, bulkView, stageAvailable, megaAvailable, setSel, selectAll, refreshView, setEv, resetEvs, evTotal, evsChanged, EV_MAX, EV_TOTAL, relUids, protUids, evPlans, evDone, planOf, origEvs, evNeed, evFinished, evOpen, evMark } from './state.js';
 import { game } from './game.js';
 import { compileSearch, evStat } from './search.js';
 import { ITEMS, ABILITIES, itemOptions, ownAb, abActive, modText, stageOf } from './mods.js';
@@ -111,7 +111,7 @@ const passes = m => {
   if(F.form && !isForm(m)) return false;
   if(F.hp && hiddenPower(m.ivs) !== F.hp) return false;
   if(F.onlySel && !m.sel) return false;
-  if(F.ev === 'plan' && !planOf(m)) return false;
+  if(F.ev === 'plan' && !evOpen(m)) return false;
   if(F.ev === 'need' && !evNeed(m)) return false;
   if(F.ev === 'done' && !evFinished(m)) return false;
   if(F.sp.size && !F.sp.has(m.name)) return false;
@@ -199,7 +199,7 @@ function evBoxHTML(m){
   const p = planOf(m), g = origEvs(m), rows = STAT_ORDER.filter(s => +g[s.key] || +p?.[s.key]);
   if(!rows.length) return '';
   return `<table><tr><th>EV</th><th>${t('Game')}</th><th>${t('Plan')}</th><th>${t('Left')}</th></tr>${rows.map(s => { const left = evNeed(m, s.key);
-    return `<tr><td>${s.label}</td><td>${+g[s.key] || 0}</td><td>${p ? +p[s.key] || 0 : '—'}</td><td class="${left ? 'left' : ''}">${p ? left : '—'}</td></tr>`; }).join('')}</table>`;
+    return `<tr class="${evMark(m, s.key)}"><td>${s.label}</td><td>${+g[s.key] || 0}</td><td>${p ? +p[s.key] || 0 : '—'}</td><td class="${left ? 'left' : ''}">${p ? left : '—'}</td></tr>`; }).join('')}</table>`;
 }
 
 export function renderGrid(){
@@ -219,7 +219,7 @@ export function renderGrid(){
     node.dataset.i = i;
     node.classList.toggle('inrel', relUids.has(String(m.uid)));
     node.classList.toggle('inprot', protUids.has(String(m.uid)));
-    node.classList.toggle('inev', evPlans.has(String(m.uid)));
+    node.classList.toggle('inev', evOpen(m));
     node.classList.toggle('evdone', evFinished(m));
     node.querySelector('.evbox').innerHTML = evBoxHTML(m);
     node.querySelector('.name').textContent = (m.eff?.label ?? m.name) + (m.loading ? ' ⏳' : '');
@@ -344,7 +344,7 @@ function refreshEvUI(m){
   if(modalMon !== m) return;
   const rows = modal.querySelectorAll('#statBody tr');
   STAT_ORDER.forEach((s, i) => { const c = rows[i]?.querySelector('.v100'); if(c && m.calc?.[s.key] != null) c.innerHTML = statVal(m, s.key); });
-  modal.querySelectorAll('.evin').forEach(inp => { if(document.activeElement !== inp) inp.value = STATS.get(m.evs, inp.dataset.k); });
+  modal.querySelectorAll('.evin').forEach(inp => { if(document.activeElement !== inp) inp.value = STATS.get(m.evs, inp.dataset.k); inp.className = `evin ${evMark(m, inp.dataset.k)}`; });
   const info = modal.querySelector('#evInfo'); if(info) info.innerHTML = evInfoHTML(m);
 }
 
@@ -380,7 +380,7 @@ function renderModal(m){
       <td class="v100">${m.calc?.[s.key]!=null ? statVal(m, s.key) : '<span class="na">…</span>'}</td>
       <td class="iv">${STATS.get(m.ivs,s.key)}</td>
       <td class="na">${+origEvs(m)[s.key] || 0}</td>
-      <td class="ev"><input class="evin" type="number" inputmode="numeric" min="0" max="${EV_MAX}" data-k="${s.key}" aria-label="${s.label} EV" value="${STATS.get(m.evs,s.key)}"></td>
+      <td class="ev"><input class="evin ${evMark(m, s.key)}" type="number" inputmode="numeric" min="0" max="${EV_MAX}" data-k="${s.key}" aria-label="${s.label} EV" value="${STATS.get(m.evs,s.key)}"></td>
       <td class="bfc">${BUFF_KEYS.includes(s.key) ? buffBtns(s.key, m.buff?.[s.key] || 0) : '<span class="na">—</span>'}</td>
     </tr>`).join('');
   root.querySelector('#evInfo').innerHTML = evInfoHTML(m);

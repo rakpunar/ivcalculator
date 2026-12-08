@@ -462,3 +462,7 @@ textarea{height:160px;font-size:.8rem}
 @media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.card{padding:12px 8px}}
 @media(max-width:360px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:900px){.modal{grid-template-columns:minmax(0,1fr)}.m-left,.m-right{min-width:0}.statbox{overflow-x:auto}}
+.evbox tr.eq{outline:1px solid var(--good);outline-offset:-1px}
+.evbox tr.over{outline:1px solid var(--bad);outline-offset:-1px}
+.evbox td:first-child{padding-left:4px}.evbox td:last-child{padding-right:4px}
+.evin.eq{border-color:var(--good)}.evin.over{border-color:var(--bad)}

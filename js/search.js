@@ -1,7 +1,7 @@
 /* PC arama sözdizimi (ProBot PcSearch.cs ile aynı): virgülle ayrılmış terimler, hepsi sağlanmalı.
    "pika, timi, 31" · "pokemon pika, abil timi, spa 31" (kolon adı ≥3 harf önek olabilir) · "spa>30", "lv >50", "iv>=150" */
 import { hiddenPower } from './stats.js';
-import { planOf } from './state.js';
+import { evOpen } from './state.js';
 // IV sırası oyundaki gibi: Atk, Def, Spe, SpA, SpD, HP
 const IVK = ['Atk', 'Def', 'Spe', 'SpA', 'SpD', 'HP'];
 const ALIAS = { pokemon:'name', poke:'name', name:'name', lv:'lv', level:'lv', nature:'nature', ability:'ability', abilty:'ability', abiltiy:'ability', item:'item',
@@ -37,7 +37,7 @@ export const evStat = q => STAT[/(?:^|,)\s*ev\s+(\w+)/i.exec(q)?.[1]?.toLowerCas
 
 function term(t){
   const ev = /^ev(?:\s+(hp|atk|def|spatk|spa|spdef|spd|speed|spe))?$/i.exec(t);
-  if(ev){ const k = STAT[ev[1]?.toLowerCase()]; return r => { const p = planOf(r.mon); return !!p && (!k || +p[k] > 0); }; }
+  if(ev){ const k = STAT[ev[1]?.toLowerCase()]; return r => evOpen(r.mon, k); }
   let m = /^([^\s<>=]+)\s*(>=|<=|>|<|=)\s*(\d+)$/.exec(t), c;
   if(m && (c = col(m[1])) && NUMCOL(c)){ const v = +m[3], f = OPS[m[2]]; return r => f(num(r, c), v); }
   m = /^(\S+)\s+(.+)$/.exec(t);
