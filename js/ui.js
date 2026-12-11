@@ -520,10 +520,10 @@ export function showQueue(remaining){
 }
 
 /* ---------- init ---------- */
-/* Oyun içi Pokémon ID'si (bottan gelen sayısal uid; 'l…' ile başlayanlar sitenin kendi kimliği, gösterilmez). Kopyala: "9853147" ve "[Poke9853147]" */
+/* Oyun içi Pokémon ID'si (bottan gelen sayısal uid; 'l…' ile başlayanlar sitenin kendi kimliği, gösterilmez). Kopyala: "uid=9853147" ve "[Poke9853147]" */
 export const gameId = m => /^\d+$/.test(m.uid ?? '') ? m.uid : null;
 /** ID + kopyala düğmeleri (kart, modal ve karşılaştırma tablosunda ortak) */
-export const idHTML = id => `${id} <button class="mini cp" data-cp="${id}" title="Copy ID">⧉</button><button class="mini cp" data-cp="[Poke${id}]" title="Copy [Poke${id}]">[P]</button>`;
+export const idHTML = id => `${id} <button class="mini cp" data-cp="uid=${id}" title="Copy uid=${id}">⧉</button><button class="mini cp" data-cp="[Poke${id}]" title="Copy [Poke${id}]">[P]</button>`;
 function fillId(row, m){
   const id = gameId(m); row.hidden = !id; if(!id) return;
   row.querySelector('.pid').innerHTML = idHTML(id);
